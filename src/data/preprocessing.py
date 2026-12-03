@@ -35,3 +35,25 @@ X_val, X_test, y_val, y_test = train_test_split(
     stratify=y_temp,
     random_state=42
 )  
+logger.info('Saving the splits')
+
+output_path_X_train = Path('data/splits/X_train.csv')
+output_path_X_train.parent.mkdir(parents=True, exist_ok=True)
+X_train.to_csv(output_path_X_train, index=False)
+
+output_path_y_train = Path('data/splits/y_train.csv')
+y_train.to_csv(output_path_y_train, index=False)
+
+output_path_X_val = Path('data/splits/X_val.csv')
+X_val.to_csv(output_path_X_val, index=False)
+
+output_path_y_val = Path('data/splits/y_val.csv')
+y_val.to_csv(output_path_y_val, index=False)
+
+output_path_X_test = Path('data/splits/X_test.csv')
+X_test.to_csv(output_path_X_test, index=False)
+
+output_path_y_test = Path('data/splits/y_test.csv')
+y_test.to_csv(output_path_y_test, index=False)
+
+logger.info('All splits saved successfully')
