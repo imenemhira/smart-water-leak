@@ -7,14 +7,9 @@ import mlflow
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.neighbors import KNeighborsClassifier
-from sklearn.svm import SVC
 from sklearn.tree import DecisionTreeClassifier
 
-from sklearn.ensemble import (
-    RandomForestClassifier,
-    ExtraTreesClassifier,
-    GradientBoostingClassifier
-)
+from sklearn.ensemble import RandomForestClassifier
 
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -25,40 +20,64 @@ from sklearn.model_selection import (
 )
 
 
+# Project paths
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+DATA_DIR = PROJECT_ROOT / "data" / "splits"
+REPORTS_DIR = PROJECT_ROOT / "reports"
+
+
 # Logging configuration
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
 logger = logging.getLogger(__name__)
 
 
 # MLflow configuration
-mlflow.set_tracking_uri("sqlite:///mlflow.db")
+mlflow.set_tracking_uri(
+    f"sqlite:///{PROJECT_ROOT / 'mlflow.db'}"
+)
+
 mlflow.set_experiment("smart water leak detection")
 
 
 # Load training data
 logger.info("Loading training data")
 
-x_train_path = Path("data/splits/X_train.csv")
-y_train_path = Path("data/splits/y_train.csv")
-
-x_train = pd.read_csv(x_train_path)
-y_train = pd.read_csv(y_train_path).squeeze()
+x_train = pd.read_csv(DATA_DIR / "X_train.csv")
+y_train = pd.read_csv(DATA_DIR / "y_train.csv").squeeze()
 
 logger.info("Training data loaded successfully")
 
 
+# Define models requiring feature scaling
 scaled_models = {
-    "Logistic Regression": LogisticRegression(),
-    "KNN": KNeighborsClassifier(),
+    "Logistic Regression": LogisticRegression(
+        max_iter=1000,
+        random_state=42
+    ),
+
+    "KNN": KNeighborsClassifier()
 }
 
 
+# Define tree-based models
 tree_models = {
-    "Decision Tree": DecisionTreeClassifier(),
-    "Random Forest": RandomForestClassifier(),
+    "Decision Tree": DecisionTreeClassifier(
+        random_state=42
+    ),
 
+    "Random Forest": RandomForestClassifier(
+        random_state=42,
+        n_jobs=1
+    )
 }
 
 
+# Create model pipelines
 pipelines = {}
 
 logger.info("Creating model pipelines")
@@ -90,6 +109,7 @@ cv = StratifiedKFold(
 )
 
 
+# Evaluation metrics
 scoring = {
     "precision": "precision",
     "f1": "f1",
@@ -98,6 +118,7 @@ scoring = {
 }
 
 
+# Run experiments
 results = []
 
 logger.info("Starting MLflow experiments")
@@ -124,8 +145,11 @@ for name, pipeline in pipelines.items():
             "pr_auc": scores["test_pr_auc"].mean()
         }
 
+        # Log parameters
         mlflow.log_param("model_name", name)
+        mlflow.log_param("cv_folds", 5)
 
+        # Log metrics
         mlflow.log_metrics(metrics)
 
         # Save results
@@ -134,9 +158,13 @@ for name, pipeline in pipelines.items():
             **metrics
         })
 
-        logger.info(f"{name} evaluation completed")
+        logger.info(
+            f"{name} completed | "
+            f"PR-AUC: {metrics['pr_auc']:.4f}"
+        )
 
 
+# Create model comparison report
 results_df = pd.DataFrame(results)
 
 results_df = results_df.sort_values(
@@ -144,15 +172,25 @@ results_df = results_df.sort_values(
     ascending=False
 )
 
-results_path = Path("reports/model_comparison.csv")
-results_path.parent.mkdir(parents=True, exist_ok=True)
 
-results_df.to_csv(results_path, index=False)
+# Save report
+REPORTS_DIR.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+results_path = REPORTS_DIR / "model_comparison.csv"
+
+results_df.to_csv(
+    results_path,
+    index=False
+)
 
 
 logger.info("Cross-validation completed")
-logger.info("Model comparison saved successfully")
+logger.info(f"Model comparison saved to {results_path}")
 logger.info("All MLflow experiments completed")
+
 
 print("\nModel Comparison:")
 print(results_df.to_string(index=False))

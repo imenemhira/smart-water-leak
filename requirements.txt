@@ -5,3 +5,5 @@ dvc
 scikit-learn
 logging
 pathlib
+pydantic
+joblib
